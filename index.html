@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AIStations, plano de adopción de IA</title>
+<meta name="claude:search" content="Herramienta para planificar y seguir la adopción de IA en una organización con un plano de metro interactivo. Un asistente importa la gobernanza de IA, pregunta lo que falta y genera líneas, tramos y paradas editables. Incluye panel de avance, mejoras, cifras de uso y conector para consultar el estado desde otra IA. Hoja de ruta, roadmap, tablero de seguimiento.">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@300..600&display=swap">
+<link rel="stylesheet" href="src/styles.css">
+</head><body>
+<header id="top" hidden><div class="w bar"><a class="logo" href="#resumen" aria-label="AIStations, ir al resumen"><svg viewBox="0 0 44 22" width="44" height="22" aria-hidden="true"><path d="M3 17H13L23 6H41" fill="none" stroke="var(--l1)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><circle cx="13" cy="17" r="3.6" fill="var(--bg)" stroke="var(--l1)" stroke-width="2.4"/><circle cx="31" cy="6" r="3.6" fill="var(--l1)"/></svg>AIStations</a><label class="sr" for="proj">Plano</label><select id="proj"></select><span id="sync" role="status"></span></div><nav class="w tabs" id="tabs" aria-label="Secciones"></nav></header>
+<main id="app" tabindex="-1"><p class="w load" role="status">Abriendo tu plano…</p></main>
+<div id="toast" role="status" aria-live="polite" hidden></div>
+<dialog id="dlg" aria-labelledby="dlgT"></dialog>
+<script src="src/catalog.js"></script><script src="src/core.js"></script><script src="src/map.js"></script><script src="src/store.js"></script><script src="src/app.js"></script>
+</body></html>

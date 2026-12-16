@@ -1,0 +1,12 @@
+{
+  "name": "aistations",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Plano de metro de la adopción de IA: importa tu gobernanza, pregunta lo que falta y responde a cualquier asistente por MCP.",
+  "engines": { "node": ">=18.17" },
+  "scripts": {
+    "start": "node server/server.js",
+    "test": "node --test test/*.test.js"
+  }
+}
