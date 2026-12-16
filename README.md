@@ -27,6 +27,12 @@ npm start
 
 Abre http://127.0.0.1:8090. Los planos se guardan en `data/`, un archivo por plano.
 
+O con Docker, sin instalar Node y con AIgovernace al lado si lo tienes. Ver [docs/DOCKER.md](docs/DOCKER.md):
+
+```bash
+docker compose up -d --build
+```
+
 Para probar sin datos propios, pulsa **Ver un ejemplo** o importa `ejemplo/gobernanza-ejemplo.json`. La empresa es inventada.
 
 ## De dónde sale la gobernanza
@@ -49,6 +55,7 @@ Al volver a importar la gobernanza cambian solo las paradas que no has tocado a 
 | Cómo lo abres | Dónde se guarda | Conector |
 | --- | --- | --- |
 | `npm start` | Carpeta `data/` del servidor | Sí |
+| Docker | Volumen `aistations-datos` | Sí |
 | Artefacto de Claude | Base de datos del artefacto, compartida con quien tenga acceso | Claude lee los datos del artefacto |
 | `index.html` o web estática | Solo en ese navegador | Con el plano descargado |
 
@@ -64,6 +71,8 @@ Si dos personas guardan a la vez, la segunda recibe la versión de la primera en
 | `AISTATIONS_TOKEN` | Clave de edición. Obligatoria fuera de tu equipo | Sin clave |
 | `AISTATIONS_READ_TOKEN` | Clave que solo permite consultar, para los asistentes | Sin clave |
 | `PUBLIC_URL` | Dirección https si lo publicas | Sin publicar |
+| `GOBERNANZA_DIR` | Carpeta con el `index.html` de AIgovernace, para abrirlo en `/gobernanza/` | Sin definir |
+| `AISTATIONS_SIN_CLAVE` | `solo-este-equipo` permite arrancar sin clave dentro de un contenedor publicado en `127.0.0.1` | Vacío |
 
 ## Cambiar el catálogo
 

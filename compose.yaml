@@ -1,0 +1,30 @@
+# Arranca todo con:  docker compose up -d --build
+name: aistations
+
+services:
+  aistations:
+    build: .
+    image: aistations:local
+    container_name: aistations
+    restart: unless-stopped
+    ports:
+      # Solo se puede abrir desde este equipo. No quites 127.0.0.1 sin poner antes las claves (ver docs/DOCKER.md).
+      - "127.0.0.1:${PUERTO:-8090}:8090"
+    environment:
+      AISTATIONS_SIN_CLAVE: ${AISTATIONS_SIN_CLAVE-solo-este-equipo}
+      AISTATIONS_TOKEN: ${AISTATIONS_TOKEN:-}
+      AISTATIONS_READ_TOKEN: ${AISTATIONS_READ_TOKEN:-}
+      PUBLIC_URL: ${PUBLIC_URL:-}
+    volumes:
+      - datos:/data
+      # Carpeta con el index.html de AIgovernace. Es opcional y de solo lectura.
+      - ${GOBERNANZA:-./gobernanza}:/gobernanza:ro
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    init: true
+    mem_limit: 256m
+
+volumes:
+  datos:
+    name: aistations-datos

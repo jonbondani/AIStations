@@ -43,7 +43,7 @@
       if (db) { const u = await timeout(claude.use('user'), 4000).catch(() => null); let w = null; try { w = u ? await timeout(u.can('data.write'), 4000) : null; } catch {} return claudeDb(db, w === undefined ? null : w); }
       return Object.assign(local(), { degraded: true });
     }
-    if (/^https?:$/.test(location.protocol)) { try { const r = await timeout(fetch('api/ping', { cache: 'no-store' }), 2500), d = r && r.ok ? await r.json() : null; if (d && d.app === 'aistations') return server(); } catch {} }
+    if (/^https?:$/.test(location.protocol)) { try { const r = await timeout(fetch('api/ping', { cache: 'no-store' }), 2500), d = r && r.ok ? await r.json() : null; if (d && d.app === 'aistations') return Object.assign(server(), { gov: !!d.gobernanza }); } catch {} }
     return local();
   };
 

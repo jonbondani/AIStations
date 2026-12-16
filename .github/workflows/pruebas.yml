@@ -1,0 +1,47 @@
+name: Pruebas
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  node:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      matrix:
+        node: [18, 22]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - run: npm test
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Construir y arrancar
+        run: docker compose up -d --build --wait
+      - name: La página y el conector responden
+        run: |
+          curl -fsS http://127.0.0.1:8090/ | grep -q AIStations
+          curl -fsS http://127.0.0.1:8090/mcp -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | grep -q estado_adopcion
+      - name: Los datos sobreviven al recrear el contenedor
+        run: |
+          node -e "
+          import('./src/catalog.js').then(() => import('./src/core.js')).then(async () => {
+            const p = AIS.newProject({ answers: { org: 'Prueba', uses: ['finance'] } });
+            const r = await fetch('http://127.0.0.1:8090/api/projects/' + p.id, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ base: 0, doc: p }) });
+            if (!r.ok) throw new Error(await r.text());
+          })"
+          docker compose down
+          docker compose up -d --wait
+          curl -fsS http://127.0.0.1:8090/api/consulta/estado_adopcion | grep -q 'IA en Prueba'
+      - name: Sin clave ni permiso expreso no arranca
+        run: |
+          if docker run --rm aistations:local; then echo 'Ha arrancado sin clave'; exit 1; fi
+      - if: failure()
+        run: docker compose logs

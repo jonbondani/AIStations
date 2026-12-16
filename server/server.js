@@ -1,6 +1,6 @@
 // Servidor de AIStations: sirve la página, guarda los planos y publica el conector. Sin dependencias.
 import { createServer } from 'node:http';
-import { readFile } from 'node:fs/promises';
+import { access, readFile } from 'node:fs/promises';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -9,6 +9,10 @@ import { fileStore, Conflict, validId } from './store.js';
 const A = globalThis.AIS, ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const FILES = { '/': ['index.html', 'text/html'], '/index.html': ['index.html', 'text/html'], '/src/styles.css': ['src/styles.css', 'text/css'], '/ejemplo/gobernanza-ejemplo.json': ['ejemplo/gobernanza-ejemplo.json', 'application/json'], ...Object.fromEntries(['catalog', 'core', 'map', 'store', 'app'].map((f) => [`/src/${f}.js`, [`src/${f}.js`, 'text/javascript']])) };
 const MAX = 2 * 1024 * 1024;
+const CSP = "default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
+// El generador de gobernanza es una página suelta con su código dentro, por eso necesita una política más abierta.
+const CSP_GOV = "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' data: blob: http: https:; worker-src blob:; frame-ancestors 'none'; base-uri 'none'";
+const GOV_TYPES = { html: 'text/html', ttf: 'font/ttf', woff2: 'font/woff2' };
 const same = (a, b) => timingSafeEqual(createHash('sha256').update(a).digest(), createHash('sha256').update(b).digest());
 
 export function openapi(base) {
@@ -17,7 +21,8 @@ export function openapi(base) {
     paths: Object.fromEntries(A.TOOLS.map((t) => [`/api/consulta/${t.name}`, { get: { operationId: t.name, summary: t.title, description: t.description.slice(0, 300), parameters: params(t), responses: { 200: { description: 'Respuesta', content: { 'application/json': { schema: { type: 'object', properties: { texto: { type: 'string' }, datos: { type: 'object', properties: {}, additionalProperties: true } } } } } } } } }])) };
 }
 
-export function createApp({ dataDir = join(ROOT, 'data'), token = '', readToken = '', publicUrl = '' } = {}) {
+export function createApp({ dataDir = join(ROOT, 'data'), token = '', readToken = '', publicUrl = '', govDir = '' } = {}) {
+  const hasGov = async () => { if (!govDir) return false; try { await access(join(govDir, 'index.html')); return true; } catch { return false; } };
   const store = fileStore(dataDir), pub = publicUrl ? new URL(publicUrl) : null;
   const hostOk = (h) => { const n = String(h || '').replace(/:\d+$/, '').toLowerCase(); return ['localhost', '127.0.0.1', '[::1]'].includes(n) || (pub && pub.hostname === n); };
   const level = (req) => { // 2 = edita, 1 = consulta, 0 = nada
@@ -33,8 +38,15 @@ export function createApp({ dataDir = join(ROOT, 'data'), token = '', readToken 
       if (!hostOk(req.headers.host)) return send(421, { error: 'Dirección no admitida. Si publicas el servidor, indica PUBLIC_URL.' });
       const o = req.headers.origin; if (o) { let h = ''; try { h = new URL(o).host; } catch {} if (h !== req.headers.host && !(pub && h === pub.host)) return send(403, { error: 'Origen no admitido.' }); }
       const url = new URL(req.url, 'http://x'), path = url.pathname;
-      if (FILES[path] && req.method === 'GET') { const [f, t] = FILES[path]; return send(200, await readFile(join(ROOT, f)), t, t === 'text/html' ? { 'Content-Security-Policy': "default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'" } : {}); }
-      if (path === '/api/ping') return send(200, { app: 'aistations', version: A.VERSION, locked: !!token, level: level(req) });
+      if (FILES[path] && req.method === 'GET') { const [f, t] = FILES[path]; return send(200, await readFile(join(ROOT, f)), t, t === 'text/html' ? { 'Content-Security-Policy': CSP } : {}); }
+      if (path === '/gobernanza' && req.method === 'GET') return send(302, null, 'text/plain', { Location: '/gobernanza/' });
+      const gv = /^\/gobernanza\/((?:index|fonts\/[A-Za-z0-9_-]+)\.(html|ttf|woff2))?$/.exec(path);
+      if (gv && req.method === 'GET') {
+        if (!(await hasGov())) return send(404, 'Aquí no está instalado el generador de gobernanza. Indica su carpeta en GOBERNANZA.', 'text/plain');
+        const f = gv[1] || 'index.html', t = GOV_TYPES[gv[2] || 'html'];
+        try { return send(200, await readFile(join(govDir, f)), t, t === 'text/html' ? { 'Content-Security-Policy': CSP_GOV } : {}); } catch (e) { if (e.code === 'ENOENT') return send(404, { error: 'No existe.' }); throw e; }
+      }
+      if (path === '/api/ping') return send(200, { app: 'aistations', version: A.VERSION, locked: !!token, level: level(req), gobernanza: await hasGov() });
       const lv = level(req); if (!lv) return send(401, { error: 'Falta la clave de acceso o no es correcta.' }, 'application/json', { 'WWW-Authenticate': 'Bearer' });
       if (path === '/mcp') {
         if (req.method !== 'POST') return send(405, { error: 'El conector solo admite POST.' }, 'application/json', { Allow: 'POST' });
@@ -61,11 +73,13 @@ export function createApp({ dataDir = join(ROOT, 'data'), token = '', readToken 
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const { PORT = '8090', HOST = '127.0.0.1', AISTATIONS_TOKEN: token = '', AISTATIONS_READ_TOKEN: readToken = '', AISTATIONS_DATA: dataDir, PUBLIC_URL: publicUrl = '' } = process.env;
-  const local = ['127.0.0.1', 'localhost', '::1'].includes(HOST);
+  const { PORT = '8090', HOST = '127.0.0.1', AISTATIONS_TOKEN: token = '', AISTATIONS_READ_TOKEN: readToken = '', AISTATIONS_DATA: dataDir, PUBLIC_URL: publicUrl = '', GOBERNANZA_DIR: govDir = '', AISTATIONS_SIN_CLAVE: open = '' } = process.env;
+  // En un contenedor hay que escuchar en 0.0.0.0. Quien lo publica solo en este equipo lo declara aquí de forma expresa.
+  const local = ['127.0.0.1', 'localhost', '::1'].includes(HOST) || open === 'solo-este-equipo';
   if ((!local || publicUrl || readToken) && token.length < 16) { console.error('Para usar una clave de consulta o abrir AIStations fuera de este equipo hace falta AISTATIONS_TOKEN con 16 caracteres o más.'); process.exit(1); }
   if (readToken && (readToken.length < 16 || readToken === token)) { console.error('AISTATIONS_READ_TOKEN debe tener 16 caracteres o más y ser distinta de AISTATIONS_TOKEN.'); process.exit(1); }
-  const srv = createApp({ ...(dataDir ? { dataDir } : {}), token, readToken, publicUrl });
+  const srv = createApp({ ...(dataDir ? { dataDir } : {}), token, readToken, publicUrl, govDir }), shown = HOST === '0.0.0.0' ? '127.0.0.1' : HOST;
+  for (const s of ['SIGTERM', 'SIGINT']) process.on(s, () => { srv.close(() => process.exit(0)); srv.closeIdleConnections(); setTimeout(() => process.exit(0), 3000).unref(); });
   srv.on('error', (e) => { console.error(e.code === 'EADDRINUSE' ? `El puerto ${PORT} está ocupado. Prueba con PORT=8091 npm start` : e.message); process.exit(1); });
-  srv.listen(+PORT, HOST, () => console.log(`AIStations: http://${HOST}:${PORT}\nConector:   http://${HOST}:${PORT}/mcp`));
+  srv.listen(+PORT, HOST, () => console.log(`AIStations: http://${shown}:${PORT}\nConector:   http://${shown}:${PORT}/mcp`));
 }

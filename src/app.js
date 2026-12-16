@@ -44,7 +44,7 @@
 
   // ---------- importar gobernanza ----------
   const importBox = () => { const f = A.foundGovs(); return `${f.map((g, i) => `<div class="found"><div><h3>${esc(g.org || 'Gobernanza sin nombre')}</h3><small>Encontrada en este navegador: ${g.controls.length} controles, ${g.compliance.pct} % implantados</small></div><button class="btn pri" data-a="gov-found" data-v="${i}">Usar esta</button></div>`).join('')}
-    <div class="drop" id="drop"><h3>Suelta aquí el JSON de tu gobernanza</h3><p class="mut">Se descarga en el generador de gobernanza, pestaña Buenas prácticas. Se guarda solo junto a tu plano.</p><button class="btn ${f.length ? '' : 'pri'}" data-a="gov-file">Elegir archivo</button><input type="file" id="gf" accept=".json,application/json" hidden></div>
+    <div class="drop" id="drop"><h3>Suelta aquí el JSON de tu gobernanza</h3><p class="mut">Se descarga en el generador de gobernanza, pestaña Buenas prácticas. Se guarda solo junto a tu plano.</p><div class="row"><button class="btn ${f.length ? '' : 'pri'}" data-a="gov-file">Elegir archivo</button>${store.gov ? '<a class="btn" href="gobernanza/" target="_blank" rel="noopener">Abrir el generador de gobernanza</a>' : ''}</div><input type="file" id="gf" accept=".json,application/json" hidden></div>
     <details><summary>Pegar el contenido</summary><label class="f">Contenido del JSON<textarea id="gp" rows="5" spellcheck="false"></textarea></label><button class="btn" data-a="gov-paste" style="margin-top:10px">Leer</button></details><p class="err" id="ge" role="alert"></p>`; };
   const gotGov = (text) => { let g; if (wz) { try { if (JSON.parse(text).schema === A.SCHEMA) return importPlan(text); } catch {} } try { g = A.parseGov(text); } catch (e) { $('ge').textContent = e.message; return; } wz ? ((wz.gov = g), (wz.answers.org = g.org), (wz.checks = {}), wzGo(1)) : reGov(g); };
   function reGov(g) { let r; const org = g.org && A.norm(g.org) !== A.norm(p.org); change('Gobernanza actualizada', () => { r = A.applyGov(p, g); }); toast(`Gobernanza al día: ${A.plural(r.changes.length, 'parada ha cambiado', 'paradas han cambiado')}.${org ? ` Ojo, ese archivo es de otra organización: ${g.org}` : ''}`); }
@@ -240,6 +240,8 @@
   document.addEventListener('submit', (e) => { const f = e.target; if (f.dataset.f !== 'imp') return; e.preventDefault(); const i = f.querySelector('input'), text = i.value.trim(); if (!text) return; const s = f.dataset.i || ($('i-s') || {}).value || ''; i.value = ''; change('Mejora apuntada', () => p.improvements.unshift({ id: A.uid(), text, stop: s, status: 'idea', at: new Date().toISOString() })); });
   $('proj').onchange = async (e) => { if (e.target.value === '+') { e.target.value = p.id; return newWizard(); } if (await openProject(e.target.value)) render(true); };
   app.addEventListener('focusout', () => setTimeout(() => { if (incoming && !dirty && !saving) { const n = incoming; incoming = null; remote(n); } }, 50));
+  // Al volver del generador de gobernanza, enseña la que se acaba de guardar sin recargar la página.
+  addEventListener('storage', (e) => { if (e.key && e.key.startsWith('aigov.') && $('drop') && !/^(INPUT|TEXTAREA)$/.test((document.activeElement || {}).tagName)) render(); });
   addEventListener('hashchange', () => !wz && p && route()); document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); else kick(); }); addEventListener('beforeunload', (e) => { if (dirty || saving) { flush(); e.preventDefault(); } });
 
   async function start() {

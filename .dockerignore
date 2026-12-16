@@ -1,0 +1,12 @@
+.git
+.github
+.env
+.env.*
+data
+gobernanza
+node_modules
+test
+docs
+*.md
+compose.yaml
+Dockerfile

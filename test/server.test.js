@@ -58,3 +58,15 @@ test('conector por entrada estándar con un plano descargado', async () => {
 test('no arranca abierto a la red sin clave', async () => {
   const c = spawn(process.execPath, [fileURLToPath(new URL('../server/server.js', import.meta.url))], { env: { ...process.env, HOST: '0.0.0.0', PORT: '0', AISTATIONS_TOKEN: '' } }); let e = ''; c.stderr.on('data', (d) => (e += d)); assert.equal(await new Promise((r) => c.on('close', r)), 1); assert.match(e, /AISTATIONS_TOKEN/);
 });
+test('sirve el generador de gobernanza solo si está y sin salir de su carpeta', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'gov-')); await writeFile(join(dir, 'index.html'), '<h1>Gobernanza</h1>'); await writeFile(join(dir, 'secreto.txt'), 'x');
+  const s = await up({ govDir: dir }), n = await up({ govDir: join(dir, 'nada') });
+  assert.equal((await (await s.f('/api/ping')).json()).gobernanza, true); assert.equal((await (await n.f('/api/ping')).json()).gobernanza, false);
+  assert.match(await (await s.f('/gobernanza')).text(), /Gobernanza/); assert.equal((await n.f('/gobernanza/')).status, 404);
+  for (const x of ['/gobernanza/secreto.txt', '/gobernanza/..%2fpackage.json', '/gobernanza/fonts/..%2f..%2fsecreto.ttf', '/gobernanza/fonts/no.ttf']) assert.equal((await s.f(x)).status, 404, x);
+  await s.stop(); await n.stop();
+});
+test('abierto a todas las interfaces sin clave solo si se declara, y se cierra bien', async () => {
+  const c = spawn(process.execPath, [fileURLToPath(new URL('../server/server.js', import.meta.url))], { env: { ...process.env, HOST: '0.0.0.0', PORT: '0', AISTATIONS_TOKEN: '', AISTATIONS_SIN_CLAVE: 'solo-este-equipo' } });
+  await new Promise((r) => c.stdout.once('data', r)); const t = Date.now(); c.kill('SIGTERM'); assert.equal(await new Promise((r) => c.on('close', r)), 0); assert.ok(Date.now() - t < 2500);
+});
