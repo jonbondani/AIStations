@@ -1,11 +1,16 @@
 // Núcleo de AIStations. Lo usan la página y el conector, para que los dos den siempre la misma respuesta.
 (() => {
   const A = (globalThis.AIS = globalThis.AIS || {});
-  A.VERSION = '1.0.0';
+  A.VERSION = '1.1.0';
   A.SCHEMA = 'aistations/1';
   A.STATUS = { todo: 'Sin empezar', doing: 'En marcha', done: 'Cerrada', na: 'No aplica' };
   A.IMP = { idea: 'Idea', plan: 'Planificada', done: 'Hecha' };
   A.METRICS = [['invited', 'Con acceso'], ['trained', 'Formadas'], ['active', 'Activas cada semana'], ['champions', 'Champions'], ['routine', 'Casos en rutina']];
+
+  // Registro de Shadow AI: herramientas que se usan sin permiso, por equipo y nunca por persona.
+  A.SH_ACC = { personal: 'Cuenta personal', company: 'Cuenta de empresa', key: 'Clave de API suelta', unknown: 'No se sabe' };
+  A.SH_DATA = { none: 'Nada interno', internal: 'Información interna', confidential: 'Información confidencial', personal: 'Datos personales', unknown: 'No se sabe' };
+  A.SH_DEC = { pend: 'Sin decidir', ok: 'Aprobar', swap: 'Sustituir', out: 'Retirar' };
 
   // ---------- utilidades ----------
   const str = (v, n = 400) => (typeof v === 'string' || typeof v === 'number' ? String(v).slice(0, n) : '');
@@ -93,7 +98,7 @@
     return A.normalize({
       schema: A.SCHEMA, id: A.uid(), org: a.org || (gov && gov.org) || 'Mi organización', rev: 1, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
       answers: { sector: prof.sector, size: prof.size, uses: prof.uses, data: prof.data, regions: prof.regions, case: a.case, caseText: a.caseText, people: a.people, staff: a.staff, start: a.start, months: a.months },
-      gov, lines: A.LINES.map(([id, name]) => ({ id, name })), phases, stops, improvements: [], metrics: [], hist: [], skipped: [],
+      gov, lines: A.LINES.map(([id, name]) => ({ id, name })), phases, stops, improvements: [], shadow: [], metrics: [], hist: [], skipped: [],
       log: [{ at: new Date().toISOString(), t: gov ? 'Plano creado a partir de la gobernanza' : 'Plano creado' }]
     });
   };
@@ -124,6 +129,7 @@
       answers: { sector: slug(a.sector), size: slug(a.size), uses: arr(a.uses).map(slug), data: arr(a.data).map(slug), regions: arr(a.regions).map(slug), case: slug(a.case), caseText: str(a.caseText, 80), people: ppl, staff: num(a.staff), start: day(a.start), months: num(a.months) },
       gov, lines, phases, stops,
       improvements: uniq(arr(o.improvements).slice(0, 200).filter(Boolean).map((m) => ({ id: slug(m.id) || A.uid(), text: str(m.text, 400), stop: ids.has(m.stop) ? m.stop : '', status: A.IMP[m.status] ? m.status : 'idea', at: str(m.at, 30) }))).filter((m) => m.text),
+      shadow: uniq(arr(o.shadow).slice(0, 200).filter(Boolean).map((h) => ({ id: slug(h.id) || A.uid(), tool: str(h.tool, 80), area: str(h.area, 80), use: str(h.use, 200), account: A.SH_ACC[h.account] ? h.account : 'unknown', data: A.SH_DATA[h.data] ? h.data : 'unknown', cost: num(h.cost), decision: A.SH_DEC[h.decision] ? h.decision : 'pend', alt: str(h.alt, 120), at: str(h.at, 30) }))).filter((h) => h.tool),
       metrics: arr(o.metrics).filter((m) => m && day(m.d)).map((m) => ({ d: m.d, ...Object.fromEntries(A.METRICS.map(([k]) => [k, num(m[k])])) })).sort((x, y) => (x.d < y.d ? -1 : 1)).slice(-60),
       hist: arr(o.hist).filter((h) => h && day(h.d)).map((h) => ({ d: h.d, pct: Math.min(100, num(h.pct)) })).slice(-120),
       skipped: arr(o.skipped).map(slug).filter(Boolean).slice(0, 100), log: arr(o.log).slice(0, 150).map((l) => ({ at: str(l && l.at, 30), t: str(l && l.t, 240) }))
@@ -165,6 +171,9 @@
     const pi = new Map(p.phases.map((f, i) => [f.id, i]));
     return p.stops.filter(open).sort((a, b) => A.isLate(b, t) - A.isLate(a, t) || pi.get(a.phase) - pi.get(b.phase) || b.key - a.key || (b.status === 'doing') - (a.status === 'doing') || a.n - b.n).slice(0, n);
   };
+  // Urgente: sigue sin decidir y saca datos delicados por una cuenta que la empresa no controla.
+  A.shUrgent = (h) => h.decision === 'pend' && (h.data === 'confidential' || h.data === 'personal') && h.account !== 'company';
+  A.shadowStats = (p) => { const l = p.shadow; return { total: l.length, pend: l.filter((h) => h.decision === 'pend').length, urgent: l.filter(A.shUrgent).length, noAlt: l.filter((h) => h.decision === 'swap' && !h.alt).length, cost: l.reduce((m, h) => m + h.cost, 0) }; };
   A.stats = (p, t = A.today()) => {
     const all = A.count(p.stops, t), m = p.metrics[p.metrics.length - 1] || null, prev = p.metrics[p.metrics.length - 2] || null;
     return {
@@ -194,6 +203,7 @@
     o.push(`# Adopción de IA en ${p.org}`, `Datos guardados el ${str(p.updatedAt, 10) || 'sin fecha'}. Vencimientos calculados a ${t}.`, '');
     o.push(`**Avance:** ${s.pct} % (${s.done} de ${s.total} paradas cerradas, ${s.doing} en marcha, ${s.todo} sin empezar).`, `**Tramo actual:** ${s.phase.name}${s.phase.end ? `, hasta el ${s.phase.end}` : ''}.`, `**Atención:** ${plural(s.late, 'parada vencida', 'paradas vencidas')}, ${s.noOwner} sin responsable y ${s.key} pendientes de dirección.`);
     if (s.adoption) o.push(`**Personas (${s.adoption.d}):** ${A.METRICS.map(([k, l]) => `${l.toLowerCase()}: ${s.adoption[k]}`).join('; ')}.${s.adoption.rate === null ? '' : ` Usa la IA cada semana el ${s.adoption.rate} % de quienes tienen acceso.`}`); else o.push('**Personas:** aún no hay cifras de uso registradas.');
+    const h = A.shadowStats(p); o.push(h.total ? `**Shadow AI:** ${plural(h.total, 'herramienta apuntada', 'herramientas apuntadas')}, ${h.pend} sin decidir y ${h.urgent} de ellas con datos delicados fuera de cuentas de la empresa. Gasto declarado: ${h.cost} € al mes.` : '**Shadow AI:** aún no hay herramientas apuntadas.');
     if (p.gov) o.push(`**Gobernanza:** ${p.gov.compliance.pct} % de controles implantados (${p.gov.compliance.done} de ${p.gov.compliance.applicable}), importada el ${str(p.gov.importedAt, 10)}.`);
     o.push('', '## Siguientes pasos', ...(A.next(p, 5, t).map((x) => row(p, x, t)).concat()), '', '## Avance por tramo', ...s.phases.map((f) => `- ${f.name}: ${f.pct} % (${f.done}/${f.total})${f.late ? `, ${plural(f.late, 'vencida', 'vencidas')}` : ''}`), '', '## Avance por línea', ...s.lines.map((l) => `- ${l.name}: ${l.pct} % (${l.done}/${l.total})`));
     return o.join('\n');
@@ -209,7 +219,8 @@
     tool('ver_parada', 'Ficha de una parada', 'Todo sobre una parada: pregunta, por qué importa, qué hay que hacer, pasos, responsable, fecha, notas, controles de gobernanza y mejoras.', { parada: S('Número, identificador o nombre de la parada.') }, ['parada']),
     tool('siguientes_pasos', 'Siguientes pasos', 'Lo más urgente, en orden: vencidas, tramo actual y decisiones de dirección.', { cuantos: { type: 'integer', minimum: 1, maximum: 20, description: 'Cuántos pasos devolver. Por defecto, 5.' } }),
     tool('cifras_adopcion', 'Cifras de uso', 'Evolución de personas con acceso, formadas y activas, champions y casos en rutina.'),
-    tool('listar_mejoras', 'Mejoras', 'Ideas y mejoras apuntadas, con su estado.', { estado: S('Estado de la mejora.', { enum: ['idea', 'plan', 'done'] }) })
+    tool('listar_mejoras', 'Mejoras', 'Ideas y mejoras apuntadas, con su estado.', { estado: S('Estado de la mejora.', { enum: ['idea', 'plan', 'done'] }) }),
+    tool('listar_shadow_ai', 'Shadow AI', 'Herramientas de IA que se usan sin permiso: equipo, uso, tipo de cuenta, datos, gasto y decisión tomada.', { decision: S('Decisión sobre la herramienta.', { enum: ['pend', 'ok', 'swap', 'out'] }) })
   ];
   class AskError extends Error {}
   A.AskError = AskError;
@@ -242,6 +253,10 @@
     }
     if (tname === 'siguientes_pasos') { const l = A.next(p, Math.min(20, Math.max(1, +a.cuantos || 5)), t); return { text: l.length ? `${head}\n${l.map((x) => `${row(p, x, t)} Primer paso: ${(x.steps.find((k) => !k.done) || { t: x.todo }).t}`).join('\n')}` : `${head} No queda ninguna parada abierta.`, data: { pasos: l.map((x) => brief(p, x, t)) } }; }
     if (tname === 'cifras_adopcion') return { text: p.metrics.length ? `${head}\n${p.metrics.slice(-12).map((m) => `- ${m.d}: ${A.METRICS.map(([k, l]) => `${l.toLowerCase()} ${m[k]}`).join(', ')}`).join('\n')}` : `${head} Todavía no se han registrado cifras de uso.`, data: { cifras: p.metrics.slice(-12).map((m) => ({ fecha: m.d, con_acceso: m.invited, formadas: m.trained, activas: m.active, champions: m.champions, casos_en_rutina: m.routine })) } };
+    if (tname === 'listar_shadow_ai') {
+      const l = p.shadow.filter((h) => !a.decision || h.decision === a.decision);
+      return { text: l.length ? `${head}\n${l.map((h) => `- ${h.tool}${h.area ? ` (${h.area})` : ''}. Uso: ${h.use || 'sin detallar'}. Cuenta: ${A.SH_ACC[h.account].toLowerCase()}. Datos: ${A.SH_DATA[h.data].toLowerCase()}. Gasto: ${h.cost} € al mes. Decisión: ${A.SH_DEC[h.decision].toLowerCase()}${h.decision === 'swap' ? ` por ${h.alt || 'alternativa por definir'}` : ''}.${A.shUrgent(h) ? ' Urgente.' : ''}`).join('\n')}` : `${head} No hay herramientas apuntadas${a.decision ? ' con esa decisión' : ''}.`, data: { herramientas: l.map((h) => ({ herramienta: h.tool, equipo: h.area, uso: h.use, cuenta: h.account, datos: h.data, gasto_mes: h.cost, decision: h.decision, alternativa: h.alt, urgente: A.shUrgent(h) })) } };
+    }
     const l = p.improvements.filter((i) => !a.estado || i.status === a.estado);
     return { text: l.length ? `${head}\n${l.map((i) => `- ${i.text} (${A.IMP[i.status].toLowerCase()}${i.stop ? `, parada ${nn(p.stops.find((x) => x.id === i.stop))}` : ''})`).join('\n')}` : `${head} No hay mejoras apuntadas.`, data: { mejoras: l.map((i) => ({ texto: i.text, estado: i.status, parada: i.stop })) } };
   };

@@ -43,3 +43,10 @@ test('las consultas responden y avisan de los errores', () => {
   assert.ok(ask('listar_paradas', { responsable: 'ana' }).data.paradas.length > 0); assert.equal(ask('ver_parada', { parada: 'línea base' }).data.id, 'valor');
   assert.throws(() => ask('ver_parada', {}), /Falta/); assert.throws(() => ask('ver_parada', { parada: 'zzz' }), /No encuentro/); assert.throws(() => ask('estado_adopcion', {}, [p, q]), /varios planos/); assert.equal(ask('estado_adopcion', { plano: 'otra' }, [p, q]).data.organizacion, 'Otra'); assert.throws(() => ask('borrar', {}), /No existe/); assert.throws(() => ask('estado_adopcion', {}, []), /ningún plano/); assert.throws(() => ask('listar_paradas', { estado: 'x' }), /admite/);
 });
+test('el registro de Shadow AI se limpia, se cuenta y se puede consultar', () => {
+  const p = make(); const viejo = JSON.parse(JSON.stringify(p)); delete viejo.shadow; assert.deepEqual(A.normalize(viejo).shadow, []); assert.match(A.report(p, T), /aún no hay herramientas/);
+  p.shadow = [{ id: 'a', tool: 'Chat', account: 'personal', data: 'confidential', cost: 20 }, { id: 'b', tool: 'Actas', account: 'raro', data: 'personal', cost: -5, decision: 'swap' }, { id: 'c', tool: 'Imagen', account: 'company', data: 'personal', cost: 30 }, { id: 'd', tool: '' }];
+  const q = A.normalize(p); assert.equal(q.shadow[1].account, 'unknown'); assert.deepEqual(A.shadowStats(q), { total: 3, pend: 2, urgent: 1, noAlt: 1, cost: 50 }); assert.match(A.report(q, T), /3 herramientas apuntadas, 2 sin decidir y 1 de ellas/);
+  const r = A.ask('listar_shadow_ai', { decision: 'swap' }, [q], T); assert.deepEqual(r.data.herramientas.map((h) => h.herramienta), ['Actas']); assert.match(r.text, /alternativa por definir/); assert.equal(A.ask('listar_shadow_ai', {}, [q], T).data.herramientas.filter((h) => h.urgente).length, 1);
+  assert.ok(p.stops.some((s) => s.id === 'claves'));
+});

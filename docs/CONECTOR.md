@@ -12,6 +12,7 @@ Permite que un asistente de IA responda sobre la adopción con los datos reales 
 | `ver_parada` | ¿Qué falta para cerrar la parada 12? |
 | `cifras_adopcion` | ¿La usa la gente? |
 | `listar_mejoras` | ¿Qué mejoras hay pendientes? |
+| `listar_shadow_ai` | ¿Qué IA se usa sin permiso y qué se ha decidido? |
 | `listar_planos` | ¿Qué organizaciones hay? |
 
 ## Antes de conectar

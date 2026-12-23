@@ -40,13 +40,13 @@ test('conector MCP completo por HTTP', async () => {
   await s.f(`/api/projects/${p.id}`, { method: 'PUT', body: { base: 0, doc: p } });
   r = await rpc(s, 'initialize', { protocolVersion: '2025-03-26' }); assert.equal(r.result.protocolVersion, '2025-03-26'); r = await rpc(s, 'initialize', { protocolVersion: '1999' }); assert.equal(r.result.protocolVersion, '2025-06-18');
   assert.equal((await s.f('/mcp', { method: 'POST', body: { jsonrpc: '2.0', method: 'notifications/initialized' } })).status, 202); assert.equal((await s.f('/mcp')).status, 405);
-  r = await rpc(s, 'tools/list'); assert.ok(r.result.tools.length === 7 && r.result.tools.every((t) => t.annotations.readOnlyHint));
+  r = await rpc(s, 'tools/list'); assert.ok(r.result.tools.length === 8 && r.result.tools.every((t) => t.annotations.readOnlyHint));
   for (const t of r.result.tools) { const x = await rpc(s, 'tools/call', { name: t.name, arguments: t.name === 'ver_parada' ? { parada: 2 } : {} }); assert.equal(x.result.isError, false, t.name + JSON.stringify(x)); }
   assert.equal((await rpc(s, 'tools/call', { name: 'nada' })).error.code, -32602); assert.equal((await rpc(s, 'otro')).error.code, -32601); assert.equal((await (await s.f('/mcp', { method: 'POST', body: '{' })).json()).error.code, -32700); assert.equal((await (await s.f('/mcp', { method: 'POST', body: [] })).json()).error.code, -32600); await s.stop();
 });
 test('consulta por API y OpenAPI', async () => {
   const s = await up(), p = await plan(); await s.f(`/api/projects/${p.id}`, { method: 'PUT', body: { base: 0, doc: p } });
-  const o = await (await s.f('/openapi.json')).json(); assert.equal(Object.keys(o.paths).length, 7); assert.equal(o.servers[0].url, s.base);
+  const o = await (await s.f('/openapi.json')).json(); assert.equal(Object.keys(o.paths).length, 8); assert.equal(o.servers[0].url, s.base);
   const r = await (await s.f('/api/consulta/listar_paradas?linea=datos&estado=abiertas')).json(); assert.ok(r.datos.paradas.length && r.datos.paradas.every((x) => x.linea === 'Datos')); assert.equal((await (await s.f('/api/consulta/siguientes_pasos?cuantos=2')).json()).datos.pasos.length, 2); assert.equal((await s.f('/api/consulta/ver_parada')).status, 400); await s.stop();
 });
 test('conector por entrada estándar con un plano descargado', async () => {

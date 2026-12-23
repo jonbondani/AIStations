@@ -12,6 +12,7 @@ Sin dependencias ni proceso de compilación. Es la continuación de AIgovernace,
 | **Resumen** | Avance, vencidas, siguientes pasos, personas que usan la IA, gobernanza, mejoras y evolución, en una pantalla. |
 | **Plano** | Líneas, tramos, paradas y transbordos. Se filtra, se pulsa y se reorganiza arrastrando o con las flechas del teclado. |
 | **Fichas** | Pregunta, por qué importa, pasos, responsable, fecha, notas, controles de gobernanza, guías y mejoras. Todo editable. |
+| **Shadow AI** | Registro de la IA que se usa sin permiso, por equipo: cuenta, datos, gasto y decisión (aprobar, sustituir o retirar). |
 | **Mejoras** | Ideas que se planifican, se hacen o se convierten en parada. |
 | **Conector** | MCP y API de solo lectura para Claude, ChatGPT, Copilot o cualquier otro. Ver [docs/CONECTOR.md](docs/CONECTOR.md). |
 
@@ -76,7 +77,7 @@ Si dos personas guardan a la vez, la segunda recibe la versión de la primera en
 
 ## Cambiar el catálogo
 
-Las líneas, los tramos, las 47 paradas y las guías están en `src/catalog.js`. Los cambios del catálogo afectan a los planos nuevos; los que ya existen se editan desde la propia página.
+Las líneas, los tramos, las 48 paradas y las guías están en `src/catalog.js`. Los cambios del catálogo afectan a los planos nuevos; los que ya existen se editan desde la propia página.
 
 ## Pruebas
 
