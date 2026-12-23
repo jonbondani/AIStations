@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import '../src/catalog.js';
+import '../src/en.js';
 import '../src/core.js';
 const A = globalThis.AIS, T = '2027-02-15';
 const raw = readFileSync(new URL('../ejemplo/gobernanza-ejemplo.json', import.meta.url), 'utf8');
@@ -49,4 +50,29 @@ test('el registro de Shadow AI se limpia, se cuenta y se puede consultar', () =>
   const q = A.normalize(p); assert.equal(q.shadow[1].account, 'unknown'); assert.deepEqual(A.shadowStats(q), { total: 3, pend: 2, urgent: 1, noAlt: 1, cost: 50 }); assert.match(A.report(q, T), /3 herramientas apuntadas, 2 sin decidir y 1 de ellas/);
   const r = A.ask('listar_shadow_ai', { decision: 'swap' }, [q], T); assert.deepEqual(r.data.herramientas.map((h) => h.herramienta), ['Actas']); assert.match(r.text, /alternativa por definir/); assert.equal(A.ask('listar_shadow_ai', {}, [q], T).data.herramientas.filter((h) => h.urgente).length, 1);
   assert.ok(p.stops.some((s) => s.id === 'claves'));
+});
+test('el catálogo inglés está completo y cabe en la ficha', () => {
+  assert.deepEqual(Object.keys(A.EN_CATALOG).sort(), A.CATALOG.map((c) => c.id).sort()); const seen = new Map();
+  for (const c of A.CATALOG) { const e = A.EN_CATALOG[c.id]; assert.equal(e.length, 7, c.id); assert.equal(e[5].length, c.steps.length, c.id); assert.ok(e[0].length <= 28 && e[1].length <= 140 && e.flat().every((x) => x && x.length < 400), c.id);
+    ['why', 'todo'].forEach((k, i) => assert.equal(/\{caso\}/.test(c[k]), /\{caso\}/.test(e[3 + i]), c.id)); c.steps.forEach((s, i) => assert.equal(s.includes('{caso}'), e[5][i].includes('{caso}'), c.id));
+    [[c.name, e[0]], [c.title, e[1]], [c.q, e[2]], [c.why, e[3]], [c.todo, e[4]], ...c.steps.map((s, i) => [s, e[5][i]]), [c.done, e[6]]].forEach(([es, en]) => { assert.ok(!seen.has(en) || seen.get(en) === es, `${en} se repite`); seen.set(en, es); }); }
+});
+test('todas las frases del código están en inglés, con los mismos datos', () => {
+  const holes = (s) => (s.match(/\{\d\}/g) || []).sort().join(); for (const [es, en] of Object.entries(A.EN)) assert.equal(holes(es), holes(en), es);
+  for (const f of ['app', 'core', 'store', 'map']) for (const m of readFileSync(new URL(`../src/${f}.js`, import.meta.url), 'utf8').matchAll(/\btr\('((?:[^'\\]|\\.)*)'/g)) { const k = m[1].replace(/\\n/g, '\n').replace(/\\'/g, "'"); assert.ok(A.EN[k] || A.EN_DEMO[k], `${f}: ${k}`); }
+});
+test('un plano cambia de idioma y vuelve sin perder nada ni tocar lo escrito a mano', () => {
+  const p = make(); p.stops[0].title = 'Título mío'; p.stops[1].note = 'Datos'; p.stops[2].steps[0].done = true; p.improvements = [{ id: 'x1', text: 'Compras', stop: '', status: 'idea', at: '' }]; const es = JSON.stringify(p);
+  try {
+    A.setLang('en'); A.localize(p); const s = (id) => p.stops.find((x) => x.id === id);
+    assert.equal(p.lines[2].name, 'Data'); assert.equal(s('valor').title, 'Measure how work is done today'); assert.match(s('proceso').todo, /“Technical and after-sales service”/); assert.equal(p.stops[0].title, 'Título mío'); assert.equal(p.stops[1].note, 'Datos'); assert.equal(p.improvements[0].text, 'Compras'); assert.ok(p.stops[2].steps[0].done);
+    assert.match(A.report(p, T), /# AI adoption at/); assert.doesNotMatch(A.report({ ...p, stops: p.stops.slice(1) }, T), /[áéíóúñ¿«]/); assert.equal(A.fmtDate('2027-01-05'), '5 Jan 2027');
+    assert.equal(JSON.stringify(A.normalize(p)), JSON.stringify(p));
+  } finally { A.setLang('es'); }
+  assert.equal(JSON.stringify(A.localize(p)), es);
+});
+test('el conector responde en inglés si se le pide y no cambia nada', () => {
+  const p = make(), es = JSON.stringify(p), r = A.ask('ver_parada', { parada: 'shadow', idioma: 'en' }, [p], T);
+  assert.match(r.text, /Know what is already used without approval/); assert.match(r.text, /\*\*Steps:\*\*/); assert.equal(A.lang, 'es'); assert.equal(JSON.stringify(p), es); assert.match(A.ask('ver_parada', { parada: 'shadow' }, [p], T).text, /\*\*Pasos:\*\*/);
+  assert.throws(() => A.ask('ver_parada', { idioma: 'en' }, [p], T), /Missing argument/); assert.equal(A.lang, 'es'); assert.throws(() => A.ask('listar_planos', { idioma: 'fr' }, [p], T), /admite/);
 });

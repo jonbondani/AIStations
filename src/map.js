@@ -1,6 +1,6 @@
 // Plano de metro: coloca las paradas de cualquier plano y lo dibuja en SVG.
 (() => {
-  const A = globalThis.AIS, esc = A.esc;
+  const A = globalThis.AIS, esc = A.esc, tr = A.tr;
   const lift = 0.27;
 
   // Reparte las paradas en columnas. Dos paradas relacionadas de líneas vecinas y mismo tramo comparten columna: es un transbordo.
@@ -41,7 +41,7 @@
     const { pos, pairs, zones, cols } = A.layout(p), nl = p.lines.length, zg = mini ? 4 : 16;
     const need = 206 + zones.length * zg + Math.max(0, cols - 1) * 70, hz = mini || width >= need;
     const W = mini ? Math.max(300, Math.min(width || 900, 1300)) : hz ? width : Math.max(width, 188 + (nl - 1) * 100);
-    const lane = mini ? (W < 520 ? 24 : 34) : hz ? 112 : nl > 1 ? (W - 192) / (nl - 1) : 0, gap = hz ? zg : 58, top = mini ? 20 : hz ? 86 : 92, lead = mini ? 14 : hz ? 140 : top;
+    const lane = mini ? (W < 520 ? 24 : 34) : hz ? 112 : nl > 1 ? (W - 216) / (nl - 1) : 0, gap = hz ? zg : 58, top = mini ? 20 : hz ? 86 : 92, lead = mini ? 14 : hz ? 140 : top;
     const step = hz ? (W - lead - (mini ? 14 : 58) - (zones.length - 1) * gap) / Math.max(1, cols - 1) : 66;
     const H = hz ? top + (nl - 1) * lane + (mini ? 20 : 66) : top + (cols - 1) * step + (zones.length - 1) * gap + 50;
     const zi = (c) => zones.findIndex((z) => c <= z.to), M = (c) => lead + c * Math.min(step, 150) + zi(c) * gap, C = (l) => (hz ? top : 96) + l * lane, xy = (m, c) => (hz ? [m, c] : [c, m]);
@@ -52,7 +52,7 @@
       if (mini) { if (i) o += `<path d="M${e} 4V${H - 4}" class="zl"/>`; return; }
       if (i) o += `<path d="${hz ? `M${e} 8V${H}` : `M0 ${e - 2}H${W}`}" class="zl"/>`;
       const fit = Math.max(9, Math.floor((b - a + step) / 8)), nm = hz ? wrap(z.name, fit, Math.max(16, fit)) : [z.name];
-      o += `<g class="z" data-z="${esc(z.id)}" role="button" tabindex="0" aria-label="Filtrar tramo: ${esc(z.name)}">${hz ? `<rect x="${e}" y="2" width="${Math.max(60, Math.min(190, b - a + step - 8))}" height="40" fill="transparent"/>` + tx(nm.slice(0, 2), i ? e + 12 : 4, 20, '', 'start', 17) : `<rect x="0" y="${i ? e : 0}" width="200" height="34" fill="transparent"/>` + tx(nm, 0, i ? e + 18 : 18, '', 'start', 17)}</g>`;
+      o += `<g class="z" data-z="${esc(z.id)}" role="button" tabindex="0" aria-label="${tr('Filtrar tramo: {0}', esc(z.name))}">${hz ? `<rect x="${e}" y="2" width="${Math.max(60, Math.min(190, b - a + step - 8))}" height="40" fill="transparent"/>` + tx(nm.slice(0, 2), i ? e + 12 : 4, 20, '', 'start', 17) : `<rect x="0" y="${i ? e : 0}" width="200" height="34" fill="transparent"/>` + tx(nm, 0, i ? e + 18 : 18, '', 'start', 17)}</g>`;
     });
     const tracks = {};
     p.lines.forEach((l, n) => {

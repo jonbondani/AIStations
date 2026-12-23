@@ -2,6 +2,7 @@
 import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import '../src/catalog.js';
+import '../src/en.js';
 import '../src/core.js';
 const A = globalThis.AIS;
 export const validId = (id) => /^[a-z0-9_-]{1,60}$/.test(id);

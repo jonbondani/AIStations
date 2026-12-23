@@ -79,6 +79,12 @@ Si dos personas guardan a la vez, la segunda recibe la versión de la primera en
 
 Las líneas, los tramos, las 48 paradas y las guías están en `src/catalog.js`. Los cambios del catálogo afectan a los planos nuevos; los que ya existen se editan desde la propia página.
 
+## Idiomas
+
+La página y el conector están en español e inglés. El botón de la cabecera cambia de idioma y lo recuerda en ese navegador; al conector se le pide con `idioma: en`.
+
+El español es el original y está en el código. Las traducciones están en `src/en.js`: si añades una frase o una parada, añádela también ahí o fallarán las pruebas. Lo que escriben las personas, el registro de cambios y los títulos de los controles de gobernanza no se traducen.
+
 ## Pruebas
 
 ```bash

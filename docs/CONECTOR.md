@@ -15,6 +15,8 @@ Permite que un asistente de IA responda sobre la adopción con los datos reales 
 | `listar_shadow_ai` | ¿Qué IA se usa sin permiso y qué se ha decidido? |
 | `listar_planos` | ¿Qué organizaciones hay? |
 
+Todas admiten `idioma`: `es` (por defecto) o `en`. Los nombres de las herramientas no cambian.
+
 ## Antes de conectar
 
 Lo que consulta un asistente en la nube pasa por los servidores de su proveedor: nombres de responsables, notas y fechas incluidos. Comprueba que tu gobernanza lo permite.

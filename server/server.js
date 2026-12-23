@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path';
 import { handle } from './mcp.js';
 import { fileStore, Conflict, validId } from './store.js';
 const A = globalThis.AIS, ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const FILES = { '/': ['index.html', 'text/html'], '/index.html': ['index.html', 'text/html'], '/src/styles.css': ['src/styles.css', 'text/css'], '/ejemplo/gobernanza-ejemplo.json': ['ejemplo/gobernanza-ejemplo.json', 'application/json'], ...Object.fromEntries(['catalog', 'core', 'map', 'store', 'app'].map((f) => [`/src/${f}.js`, [`src/${f}.js`, 'text/javascript']])) };
+const FILES = { '/': ['index.html', 'text/html'], '/index.html': ['index.html', 'text/html'], '/src/styles.css': ['src/styles.css', 'text/css'], '/ejemplo/gobernanza-ejemplo.json': ['ejemplo/gobernanza-ejemplo.json', 'application/json'], ...Object.fromEntries(['catalog', 'en', 'core', 'map', 'store', 'app'].map((f) => [`/src/${f}.js`, [`src/${f}.js`, 'text/javascript']])) };
 const MAX = 2 * 1024 * 1024;
 const CSP = "default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
 // El generador de gobernanza es una página suelta con su código dentro, por eso necesita una política más abierta.
